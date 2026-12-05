@@ -12,9 +12,11 @@ export async function snapshotDemand(env) {
   return snap;
 }
 
+const _d = {};
 export async function loadDemand(env, n = 60) {
-  const list = await env.STATS.list({ prefix: "demand:" });
-  const keys = list.keys.map((k) => k.name).sort().slice(-n);
-  const snaps = await Promise.all(keys.map((k) => env.STATS.get(k, "json")));
-  return snaps.filter(Boolean);
+  // Night 23: date-named keys instead of KV list() (list ops share the free tier's 1,000/day cap); 1h isolate cache.
+  if (_d.v && Date.now() - _d.t < 3600000) return _d.v;
+  const days = []; for (let i = n - 1; i >= 0; i--) days.push(new Date(Date.now() - i * 864e5).toISOString().slice(0, 10));
+  const snaps = (await Promise.all(days.map((d) => env.STATS.get("demand:" + d, "json")))).filter(Boolean);
+  _d.t = Date.now(); _d.v = snaps; return snaps;
 }

@@ -175,8 +175,8 @@ app.use("*", async (c, next) => {
     const ua = /bot|crawl|spider|slurp|preview/i.test(c.req.header("user-agent") || "") ? "bot" : "client";
     const k = [path, c.res.status, paid ? "paid" : "unpaid", tool, ua].join("|");
     STATS.counts[k] = (STATS.counts[k] || 0) + 1;
-    const important = paid || tool.startsWith("tool:") || (path.startsWith("/api/") && c.res.status < 300);
-    if (important || Date.now() - STATS.last > 300000) {
+    const important = paid || tool.startsWith("tool:") || (path.startsWith("/api/") && c.res.status < 300 && ua !== "bot");
+    if (important || Date.now() - STATS.last > 1800000) {
       const data = STATS.counts; STATS.counts = {}; STATS.last = Date.now();
       c.executionCtx.waitUntil(c.env.STATS.put(`ev:${new Date().toISOString()}:${Math.random().toString(36).slice(2, 7)}`, JSON.stringify(data), { expirationTtl: 60 * 60 * 24 * 90 }));
     }

@@ -127,10 +127,23 @@ export function summarize(D, census) {
 }
 
 // Compact history (pulse:hist:<day> = {day, summary, payees}); written once per finished day, plus a local backfill for 13-19 Nov.
+// Night 23: no KV list() on page loads (list ops count against the free tier's 1,000/day write+list cap,
+// which crawlers exhausted daily). Keys are date-named, so compute them; cache per isolate for 10 min.
+const _memo = {};
+async function memo(key, ttlMs, fn) {
+  const m = _memo[key]; if (m && Date.now() - m.t < ttlMs) return m.v;
+  const v = await fn(); _memo[key] = { t: Date.now(), v }; return v;
+}
+function lastDays(n, offset = 0) {
+  const out = []; const now = Date.now();
+  for (let i = n - 1 + offset; i >= offset; i--) out.push(new Date(now - i * 864e5).toISOString().slice(0, 10));
+  return out;
+}
 export async function loadHist(env) {
-  const list = await env.STATS.list({ prefix: "pulse:hist:" });
-  const keys = list.keys.map((k) => k.name).sort().slice(-60);
-  return (await Promise.all(keys.map((k) => env.STATS.get(k, "json")))).filter(Boolean);
+  return memo("hist", 600000, async () => {
+    const days = lastDays(60, 0).filter((d) => d >= "2026-11-13");
+    return (await Promise.all(days.map((d) => env.STATS.get("pulse:hist:" + d, "json")))).filter(Boolean);
+  });
 }
 // Once a day: archive finished days (older than yesterday) that have no hist record yet. 1 KV write per day.
 export async function archiveDays(env, census) {
@@ -152,9 +165,10 @@ export async function archiveDays(env, census) {
 
 // Only the most recent live days are loaded (each is ~1 MB with payer maps); older days come from loadHist.
 export async function loadPulse(env, n = 3) {
-  const list = await env.STATS.list({ prefix: "pulse:day:" });
-  const keys = list.keys.map((k) => k.name).sort().slice(-n);
-  return (await Promise.all(keys.map((k) => env.STATS.get(k, "json")))).filter(Boolean);
+  return memo("pulse" + n, 300000, async () => {
+    const got = (await Promise.all(lastDays(n + 1).map((d) => env.STATS.get("pulse:day:" + d, "json")))).filter(Boolean);
+    return got.slice(-n);
+  });
 }
 
 // Night 12: full UTC days are scanned by a GitHub Action in the public data repo (tools/dayscan.mjs) and committed as
