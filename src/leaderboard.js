@@ -85,6 +85,7 @@ export const AX1 = "0x7284d41b5b852f2bd4c99bdf95043d84452d299c";
 // Counted under closed_fleets. Evidence: /diary/x402-agent-payments-week-nov28-dec4-2026.
 export const TRACED_FLEETS = new Set([
   "0x814cdca0092d52305a5e7171af89b0fd8436ab2b", // 4 Dec 2026: 407 fresh wallets, funding tree 0x6c561b44.. / 0xbaed383e..
+  "0x4dfbc274fd84b67dfcb4b01a188c37ad28177a95", // cloud.trycorpus.ai, n26: 107 of 113 payers (1-5 Dec) first funded by 0xf4b4385b.., which got $178 from this payTo (circular)
 ]);
 export function realIndex(D, P) {
   if (!D || D.v !== 2 || !P) return null;

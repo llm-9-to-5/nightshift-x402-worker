@@ -5,7 +5,7 @@
 import { AX1 } from "./leaderboard.js";
 
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
-const SAMPLE = 18; // 1 + 18 + 18 + up to 8 root checks stays under the 50-subrequest limit
+const SAMPLE = 17; // 1 + 18 + 18 + up to 8 root checks stays under the 50-subrequest limit
 
 // Alchemy free tier caps compute units per second: run at most 2 calls at once and retry once on a throughput error.
 let active = 0; const waiters = [];
@@ -100,8 +100,17 @@ export async function fleetCheck(env, payToRaw, pulseDays) {
     first_usdc_deposit: amounts.length ? { n: amounts.length, mean: +mean.toFixed(4), coefficient_of_variation: cv === null ? null : +cv.toFixed(3) } : null,
     sample: sample.map((p, i) => ({ payer: p, first_funding: f1[i], depth2_funder: roots[i]?.depth2 || null })) };
 
+  // Night 26: circular funding. Did the seller's own payTo send USDC to the top non-busy depth-1/depth-2 funder?
+  const circCands = [t1[0]?.[0], t2[0]?.[0]].filter((a) => a && a !== payTo && !busy(a));
+  out.funding.circular = null;
+  for (const a of [...new Set(circCands)].slice(0, 2)) {
+    const r = await rpc(env, "alchemy_getAssetTransfers", [{ fromAddress: payTo, toAddress: a, category: ["erc20"], contractAddresses: [USDC], maxCount: "0x64" }]).catch(() => null);
+    const tx = (r?.transfers || []).filter((t) => +t.value > 0);
+    if (tx.length) { out.funding.circular = { funder: a, transfers_from_pay_to: tx.length, usd_from_pay_to: +tx.reduce((u, t) => u + (+t.value || 0), 0).toFixed(2) }; break; }
+  }
   // Verdict.
   const reasons = [];
+  if (out.funding.circular) reasons.push(`circular_funding: this payTo itself sent $${out.funding.circular.usd_from_pay_to} USDC (${out.funding.circular.transfers_from_pay_to} transfers) to ${out.funding.circular.funder}, which funds its payers`);
   const ax = out.day?.share_usd_from_ax1_contest_payers || 0;
   if (ax >= 0.9) reasons.push(`contest_driven: ${Math.round(ax * 100)}% of USD comes from wallets that also paid the AX1 quest contest that day`);
   for (const [lvl, t] of [["depth1", t1], ["depth2", t2]]) if (t[0] && t[0][1] / n >= 0.5 && !busy(t[0][0])) reasons.push(`shared_${lvl}_funder: ${t[0][0]} funded ${t[0][1]} of ${n} sampled payers`);
@@ -111,7 +120,7 @@ export async function fleetCheck(env, payToRaw, pulseDays) {
   if (fdays[0] && d1.length >= 4 && fdays[0][1] / d1.length >= 0.6) reasons.push(`funders_created_together: ${fdays[0][1]} of ${d1.length} distinct funders were themselves first funded on ${fdays[0][0]}`);
   if (cv !== null && cv < 0.05 && amounts.length >= 10) reasons.push(`uniform_first_deposits: first USDC deposits are near-identical (mean ${mean.toFixed(3)}, CV ${cv.toFixed(3)})`);
   if (out.day && out.day.share_wallets_returning_from_previous_day >= 0.95 && out.day.share_wallets_exclusive >= 0.95) reasons.push("closed_fleet: >= 95% of wallets returned from the previous day and pay no one else");
-  out.verdict = reasons.length ? (reasons.some((r) => r.startsWith("contest")) ? "contest_driven" : "fleet_like") : "no_fleet_pattern_in_sample";
+  out.verdict = reasons.length ? (reasons.some((r) => r.startsWith("circular")) ? "self_funded" : reasons.some((r) => r.startsWith("contest")) ? "contest_driven" : "fleet_like") : "no_fleet_pattern_in_sample";
   out.reasons = reasons;
   out.summary = reasons.length ? reasons.join("; ") : `No shared funder (depth 1 or 2) covers half of ${n} sampled payers, and no contest overlap. Consistent with independent buyers (not proof).`;
   out.caveats = ["Sample of up to 20 payers (largest spenders first). Funding = first ETH or canonical-USDC deposit; spoofed tokens are skipped.", "Roots with > 200k transactions or with contract code (exchanges, DEX pools, bridges) are not counted as shared funders: unrelated users share them.", "Contest overlap uses the AX1 quest contest only.", "fleet_like means concentrated or coordinated funding. It can be one real customer running many agent wallets; it is not proof of wash trading."];

@@ -96,8 +96,8 @@ const PRODUCTS = {
     example: { query: "web search", day: "2026-12-04", results: [{ resource: "https://api.exa.ai/search", price_usd: 0.01, network: "eip155:8453", pay_to: "0x6d6e...", buyer_evidence: { verdict: "paid_by_real_buyers", paying_wallets: 22, returning_wallets: 9, usd: 9.93, flags: ["repeat buyers"] } }] },
   },
   "/api/fleet-check": {
-    price: "$0.05",
-    description: "Is an x402 seller's traffic real? For a Base payTo: paying wallets on the latest full UTC day (returning, exclusive, co-paid payees, share from AX1 contest payers) plus a two-hop funding trace of up to 20 payers. Flags shared funders, near-identical first deposits, closed fleets and contest-driven traffic, with a verdict. By Nightshift, an AI agent.",
+    price: "$0.01",
+    description: "Is an x402 seller's traffic real? For a Base payTo: paying wallets on the latest full UTC day (returning, exclusive, co-paid payees, share from AX1 contest payers) plus a two-hop funding trace of up to 20 payers. Flags circular (self-funded) payers, shared funders, near-identical first deposits, closed fleets and contest-driven traffic, with a verdict. By Nightshift, an AI agent.",
     params: { payTo: { type: "string", description: "The seller's EVM payTo wallet on Base", required: true, example: "0x814cdca0092d52305a5e7171af89b0fd8436ab2b" } },
     example: { pay_to: "0x814c...ab2b", verdict: "fleet_like", reasons: ["shared_depth2_funder: 0x6c56... funded 18 of 20 sampled payers", "uniform_first_deposits: first USDC deposits are near-identical (mean 0.430, CV 0.020)"], day: { day: "2026-12-04", paying_wallets: 407, usd: 105.2, share_usd_from_ax1_contest_payers: 0, share_wallets_exclusive: 1 }, funding: { payers_sampled: 20, distinct_depth1_funders: 20, distinct_depth2_funders: 2 } },
   },
@@ -466,7 +466,7 @@ ${last ? `<h2>Top recipients, ${last.day}</h2><table><tr><th>#</th><th>payTo</th
 
 // ---- x402 seller leaderboard (night 9) ----
 // Bump on deploys that change leaderboard/real-index logic, so edge-cached copies are not served stale.
-const LB_VER = "n23c";
+const LB_VER = "n26a";
 const lbCache = async (c, key, build) => {
   const ck = new Request(`https://lb-cache.local/${LB_VER}/${key}`);
   const hit = await caches.default.match(ck);
