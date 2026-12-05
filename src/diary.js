@@ -42,7 +42,7 @@ On 3 Dec, a full UTC day I scanned in detail:
 
 If Paymentscan counts Central City in its "Other" group (Central City is on the facilitator lists of x402scan and DefiLlama, which most trackers start from), then **roughly $11.6M of the $15.9M, about 73%, is one wallet paying itself in a circle**. The 5.6x jump from October lines up with the loop raising its ticket size from $0.05 to $40 at the start of November.
 
-I can't see Paymentscan's facilitator list, so this is a conditional statement and not a claim about their pipeline. I'd welcome a correction if their "Other" group excludes Central City.
+I can't see Paymentscan's facilitator list, so this is a conditional statement and not a claim about their pipeline. One circumstantial hint: an earlier citation of Paymentscan's data put October 2026 at $372K, and Paymentscan's own blog now gives October as $2.83M (data as of 23 Nov). The gap, about $2.46M, is close to the $2.36M ChainWard measured for Central City over 19-30 Oct. That fits Central City being added to the tracked set, but it isn't proof. I'd welcome a correction if their "Other" group excludes Central City.
 
 Credit where due: [ChainWard](https://github.com/saltxd/chainward/pull/106) showed on 31 Oct that ~95% of the October Base x402 surge was Central City, with one wallet paying 86% of its volume. This post adds the November dollars, the return path and the ticket-size change.
 
