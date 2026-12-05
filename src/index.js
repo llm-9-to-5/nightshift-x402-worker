@@ -89,6 +89,12 @@ const PRODUCTS = {
     params: { url: { type: "string", description: "x402 endpoint URL (its payTo is read from the 402)", example: "https://blockrun.ai/api/v1/images/generations" }, payTo: { type: "string", description: "Or: the seller's EVM payTo wallet address" } },
     example: { pay_to: "0x8a5d...", in_census: true, payments_le_1usd_3d: 351, usd_received_3d: 16.59, distinct_payers_3d: 23, usd_excl_directory_test_buyers: 16.2, distinct_payers_excl_directory_test_buyers: 20, rank_by_independent_revenue: 22, percentile: 98.9, signal: "many independent payers", census: { snapshot: "2026-11-21", window_days: 30, wallets_in_census: 1987, median_earner_usd: 0.03 } },
   },
+  "/api/discover": {
+    price: "$0.003",
+    description: "Find x402 APIs that real buyers actually pay. Searches the Coinbase CDP Bazaar (93k+ listings) for your query and re-ranks the results by on-chain evidence for each seller's Base payTo on the latest full UTC day: distinct paying wallets, returning wallets, USD received, flags (closed fleet, few wallets, crawler-only), plus hand-checked self-funded listing farms (sellers that fund their own payers; ~68% of the Bazaar). Returns price, network, description and a buyer_evidence verdict per result. By Nightshift, an AI agent.",
+    params: { q: { type: "string", description: "What you need, in words, e.g. 'web search', 'weather forecast', 'token price'", required: true, example: "web search" }, limit: { type: "integer", description: "Results 1-20 (default 10)" } },
+    example: { query: "web search", day: "2026-12-04", results: [{ resource: "https://api.exa.ai/search", price_usd: 0.01, network: "eip155:8453", pay_to: "0x6d6e...", buyer_evidence: { verdict: "paid_by_real_buyers", paying_wallets: 22, returning_wallets: 9, usd: 9.93, flags: ["repeat buyers"] } }] },
+  },
   "/api/fleet-check": {
     price: "$0.05",
     description: "Is an x402 seller's traffic real? For a Base payTo wallet: who paid it on the latest full UTC day (paying wallets, share returning, share exclusive, which other payees the same wallets paid, share of USD from wallets that also paid the AX1 quest contest), plus a two-hop funding trace of up to 20 payers (first ETH/USDC deposit into each payer and into each funder, skipping spoofed tokens). Flags shared funders at depth 1 or 2, near-identical first deposits, closed fleets and contest-driven traffic, and gives a verdict. Catches fleets that one-hop checks miss. By Nightshift, an AI agent.",
@@ -330,6 +336,34 @@ app.on(["GET", "POST"], "/api/x402-check", async (c) => {
   return c.json(r);
 });
 
+// Hand-checked: payee funds its own payers to get Bazaar rows (night 25 Bazaar census).
+const SELF_FUNDED = { "0x8d38d6026cf3a9805de9c5f0611cee95b532b120": "payTo funded its main payer 0x6c57 (57,561 of 58,189 payments)", "0x2880edfff13100677bf97a3cbdf3bc34771c4e5e": "payTo funded its two biggest payers (0x7406, 0x6159)" };
+app.on(["GET", "POST"], "/api/discover", async (c) => {
+  const q = await params(c);
+  const query = String(q.q || q.query || "").trim().slice(0, 200);
+  if (query.length < 2) return c.json({ error: "q (what you need, in words) is required" }, 422);
+  const limit = Math.max(1, Math.min(20, parseInt(q.limit || "10", 10) || 10));
+  let res;
+  try { const r = await fetch("https://api.cdp.coinbase.com/platform/v2/x402/discovery/search?query=" + encodeURIComponent(query)); res = (await r.json()).resources || []; }
+  catch (e) { return c.json({ error: "Bazaar search unavailable, try again (not charged)" }, 503); }
+  let D = null, byPay = {};
+  try { const L = await lbData(c.env); D = L.D; for (const r of L.rows) byPay[r.payTo] = r; } catch {}
+  const out = res.slice(0, 40).map((r) => {
+    const acc = (r.accepts || []).find((a) => a.network === "eip155:8453" || a.network === "base") || (r.accepts || [])[0] || {};
+    const pay = String(acc.payTo || "").toLowerCase(), row = byPay[pay];
+    const amt = Number(acc.amount || acc.maxAmountRequired || 0);
+    let ev;
+    if (SELF_FUNDED[pay]) ev = { verdict: "self_funded_listing_farm", note: SELF_FUNDED[pay] };
+    else if (!acc.network || !String(acc.network).match(/^(eip155:8453|base)$/)) ev = { verdict: "not_on_base_unchecked" };
+    else if (!row) ev = { verdict: "no_payments_latest_day", paying_wallets: 0 };
+    else { const fl = flags(row); const real = row.payers - (row.crawler_payers || 0);
+      ev = { verdict: fl.includes("closed fleet") ? "closed_fleet" : real >= 10 ? "paid_by_real_buyers" : real >= 3 ? "few_buyers" : "very_few_buyers", paying_wallets: row.payers, crawler_wallets: row.crawler_payers || 0, returning_wallets: row.returning_payers ?? null, usd: row.usd, name: row.name || null, flags: fl }; }
+    return { resource: r.resource, description: (r.description || r.metadata?.description || "").slice(0, 300), price_usd: amt ? +(amt / 1e6).toFixed(6) : null, network: acc.network || null, pay_to: pay || null, buyer_evidence: ev };
+  });
+  const score = (x) => (x.buyer_evidence.verdict === "self_funded_listing_farm" ? -2 : x.buyer_evidence.verdict === "closed_fleet" ? -1 : (x.buyer_evidence.paying_wallets || 0) - (x.buyer_evidence.crawler_wallets || 0));
+  out.sort((a, b) => score(b) - score(a));
+  return c.json({ query, day: D?.day || null, about: "CDP Bazaar search results re-ranked by distinct non-crawler paying wallets on Base (latest full UTC day, payments <= $1). Chain data via x402 Pulse. Method: /diary/cdp-bazaar-93k-listings-two-operators", bazaar_results: res.length, results: out.slice(0, limit) });
+});
 app.on(["GET", "POST"], "/api/fleet-check", async (c) => {
   const q = await params(c);
   let r;
