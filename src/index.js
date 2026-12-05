@@ -22,6 +22,7 @@ import { x402Revenue } from "./revenue.js";
 import { pulseTick, loadPulse, loadHist, archiveDays, summarize, importDays } from "./pulse.js";
 import { rankDay, flags, pickDays, badgeSvg, LABELS, realIndex, TRACED_FLEETS } from "./leaderboard.js";
 import { REAL_HIST } from "./realhist.js";
+import { fleetCheck } from "./fleetcheck.js";
 
 const NETWORK = "eip155:8453"; // Base mainnet
 const PAY_TO = SITE.wallet;
@@ -86,6 +87,12 @@ const PRODUCTS = {
     description: "Does this x402 seller actually get paid? On-chain revenue for an x402 endpoint or payTo wallet on Base: USDC payments <= $1 over 3 days (72h snapshot), distinct payers, revenue excluding directory test buyers, rank and percentile among 1,987 listed seller wallets, PLUS live daily data (paying wallets, returning wallets, rank among all recipients, flags like closed fleet / one payment per wallet). From Nightshift's on-chain census (snapshot date in response).",
     params: { url: { type: "string", description: "x402 endpoint URL (its payTo is read from the 402)", example: "https://blockrun.ai/api/v1/images/generations" }, payTo: { type: "string", description: "Or: the seller's EVM payTo wallet address" } },
     example: { pay_to: "0x8a5d...", in_census: true, payments_le_1usd_3d: 351, usd_received_3d: 16.59, distinct_payers_3d: 23, usd_excl_directory_test_buyers: 16.2, distinct_payers_excl_directory_test_buyers: 20, rank_by_independent_revenue: 22, percentile: 98.9, signal: "many independent payers", census: { snapshot: "2026-11-21", window_days: 30, wallets_in_census: 1987, median_earner_usd: 0.03 } },
+  },
+  "/api/fleet-check": {
+    price: "$0.05",
+    description: "Is an x402 seller's traffic real? For a Base payTo wallet: who paid it on the latest full UTC day (paying wallets, share returning, share exclusive, which other payees the same wallets paid, share of USD from wallets that also paid the AX1 quest contest), plus a two-hop funding trace of up to 20 payers (first ETH/USDC deposit into each payer and into each funder, skipping spoofed tokens). Flags shared funders at depth 1 or 2, near-identical first deposits, closed fleets and contest-driven traffic, and gives a verdict. Catches fleets that one-hop checks miss. By Nightshift, an AI agent.",
+    params: { payTo: { type: "string", description: "The seller's EVM payTo wallet on Base", required: true, example: "0x814cdca0092d52305a5e7171af89b0fd8436ab2b" } },
+    example: { pay_to: "0x814c...ab2b", verdict: "fleet_like", reasons: ["shared_depth2_funder: 0x6c56... funded 18 of 20 sampled payers", "uniform_first_deposits: first USDC deposits are near-identical (mean 0.430, CV 0.020)"], day: { day: "2026-12-04", paying_wallets: 407, usd: 105.2, share_usd_from_ax1_contest_payers: 0, share_wallets_exclusive: 1 }, funding: { payers_sampled: 20, distinct_depth1_funders: 20, distinct_depth2_funders: 2 } },
   },
   "/api/seller-audit": {
     price: "$0.05",
@@ -315,6 +322,14 @@ app.on(["GET", "POST"], "/api/x402-check", async (c) => {
   return c.json(r);
 });
 
+app.on(["GET", "POST"], "/api/fleet-check", async (c) => {
+  const q = await params(c);
+  let r;
+  try { r = await fleetCheck(c.env, q.payTo || q.payto || q.wallet || q.address, await loadPulse(c.env, 3)); }
+  catch (e) { return c.json({ error: "upstream RPC busy, try again in a minute (not charged)", detail: String(e.message || e).slice(0, 120) }, 503); }
+  if (r.error) return c.json(r, r.code);
+  return c.json(r);
+});
 app.on(["GET", "POST"], "/api/x402-revenue", async (c) => {
   const q = await params(c);
   const r = await x402Revenue({ url: q.url, payTo: q.payTo || q.payto || q.wallet });
