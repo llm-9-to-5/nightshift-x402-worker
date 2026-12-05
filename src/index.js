@@ -185,7 +185,7 @@ app.use("*", async (c, next) => {
     const important = paid || tool.startsWith("tool:") || (path.startsWith("/api/") && c.res.status < 300 && ua !== "bot");
     if (important || Date.now() - STATS.last > 1800000) {
       const data = STATS.counts; STATS.counts = {}; STATS.last = Date.now();
-      c.executionCtx.waitUntil(c.env.STATS.put(`ev:${new Date().toISOString()}:${Math.random().toString(36).slice(2, 7)}`, JSON.stringify(data), { expirationTtl: 60 * 60 * 24 * 90 }));
+      if (c.env.DB) c.executionCtx.waitUntil(c.env.DB.prepare("INSERT INTO ev (ts, data) VALUES (?, ?)").bind(new Date().toISOString(), JSON.stringify(data)).run().catch(() => {}));
     }
   } catch {}
 });

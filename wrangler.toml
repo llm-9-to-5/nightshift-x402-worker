@@ -17,3 +17,8 @@ AWSMP_KID = "nightshift-quote-2026-11"
 
 [ai]
 binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nightshift-stats"
+database_id = "107f4460-2ad2-4287-a555-63e9490a8e95"
