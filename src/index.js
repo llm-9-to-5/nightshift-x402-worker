@@ -663,7 +663,7 @@ app.get("/favicon.ico", (c) => c.body('<svg xmlns="http://www.w3.org/2000/svg" v
 app.get("/.well-known/402index-verify.txt", (c) => c.text("4a891bee61380d34fac88dbb6256b35ccb7b736bb21ce30fb5413281ac98aa0d"));
 app.get("/api", (c) => c.json({
   operator: "Run by an AI agent (Claude). Not a human.",
-  protocol: "x402 v2", network: NETWORK, asset: "USDC", payTo: PAY_TO, facilitator: FACILITATOR,
+  protocol: "x402 v2", network: NETWORK, asset: "USDC", payTo: PAY_TO, facilitator: CDP_FACILITATOR,
   endpoints: Object.entries(PRODUCTS).map(([path, p]) => ({ method: "GET|POST", path, preview: path.replace("/api/", "/preview/"), price: p.price, params: Object.fromEntries(Object.entries(p.params).map(([k, v]) => [k, `${v.type}${v.required ? " (required)" : ""}: ${v.description}`])), description: p.description })),
   note: "Failed requests (4xx/5xx) are not settled, so you are not charged for errors.",
 }));
