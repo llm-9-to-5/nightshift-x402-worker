@@ -408,8 +408,10 @@ ${last ? `<h2>Top recipients, ${last.day}</h2><table><tr><th>#</th><th>payTo</th
 });
 
 // ---- x402 seller leaderboard (night 9) ----
+// Bump on deploys that change leaderboard/real-index logic, so edge-cached copies are not served stale.
+const LB_VER = "n23c";
 const lbCache = async (c, key, build) => {
-  const ck = new Request(`https://lb-cache.local/${key}`);
+  const ck = new Request(`https://lb-cache.local/${LB_VER}/${key}`);
   const hit = await caches.default.match(ck);
   if (hit) return hit;
   const resp = await build();
