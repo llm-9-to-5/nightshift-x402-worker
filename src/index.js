@@ -18,6 +18,7 @@ import { handleMcp } from "./mcp.js";
 import { snapshotDemand, loadDemand } from "./demand.js";
 import { CENSUS, CENSUS_SUMMARY } from "./census.js";
 import * as awsmp from "./awsmp.js";
+import { CDP_FACILITATOR, cdpAuthHeaders } from "./cdpauth.js";
 import { x402Revenue } from "./revenue.js";
 import { pulseTick, loadPulse, loadHist, archiveDays, summarize, importDays } from "./pulse.js";
 import { rankDay, flags, pickDays, badgeSvg, LABELS, realIndex, TRACED_FLEETS } from "./leaderboard.js";
@@ -195,6 +196,13 @@ class StaticFacilitator extends HTTPFacilitatorClient {
     return { kinds: [{ x402Version: 2, scheme: "exact", network: NETWORK }], extensions: [], signers: {} };
   }
 }
+// Coinbase CDP facilitator (settles ~89% of Base x402; settlements through it get the endpoint cataloged in the CDP Bazaar). Falls back to PayAI if the key is missing.
+class StaticCdpFacilitator extends HTTPFacilitatorClient {
+  async getSupported() {
+    return { kinds: [{ x402Version: 2, scheme: "exact", network: NETWORK }], extensions: ["bazaar", "builder-code"], signers: {} };
+  }
+}
+const facilitator = (env) => env?.CDP_API_KEY_ID && env?.CDP_API_KEY_SECRET ? new StaticCdpFacilitator({ url: CDP_FACILITATOR, createAuthHeaders: cdpAuthHeaders(env) }) : new StaticFacilitator({ url: FACILITATOR });
 // Built per request: Workers forbids settling promises across requests.
 app.use("/api/*", async (c, next) => {
   if (c.env?.DEV_NO_PAY === "1" && new URL(c.req.url).hostname === "localhost") return next(); // local testing only (.dev.vars, never deployed)
@@ -202,13 +210,13 @@ app.use("/api/*", async (c, next) => {
   if (c.env?.OWNER_TEST_KEY && c.req.header("x-owner-test") === c.env.OWNER_TEST_KEY) return next(); // operator/agent smoke tests in production (secret)
   if (c.req.method === "HEAD") return c.body(null, 405, { Allow: "GET, POST" }); // never run a paid handler unpaid
   if (awsmp.awsmpEnabled(c.env)) {
-    const server = new x402ResourceServer([new StaticFacilitator({ url: FACILITATOR }), awsmp.facilitatorClient(c.env)]).register(NETWORK, new ExactEvmScheme()).registerExtension(bazaarResourceServerExtension).registerExtension(builderCodeResourceServerExtension);
+    const server = new x402ResourceServer([facilitator(c.env), awsmp.facilitatorClient(c.env)]).register(NETWORK, new ExactEvmScheme()).registerExtension(bazaarResourceServerExtension).registerExtension(builderCodeResourceServerExtension);
     awsmp.addToServer(server, c.env);
     const r2 = {};
     for (const [k, v] of Object.entries(routes)) r2[k] = { ...v, accepts: [...v.accepts, awsmp.option(c.env, PRODUCTS[k.split(" ")[1]].price, v.description)] };
     return paymentMiddleware(r2, server)(c, next);
   }
-  const server = new x402ResourceServer(new StaticFacilitator({ url: FACILITATOR })).register(NETWORK, new ExactEvmScheme()).registerExtension(bazaarResourceServerExtension).registerExtension(builderCodeResourceServerExtension);
+  const server = new x402ResourceServer(facilitator(c.env)).register(NETWORK, new ExactEvmScheme()).registerExtension(bazaarResourceServerExtension).registerExtension(builderCodeResourceServerExtension);
   return paymentMiddleware(routes, server)(c, next);
 });
 
