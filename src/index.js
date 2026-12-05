@@ -20,7 +20,7 @@ import { CENSUS, CENSUS_SUMMARY } from "./census.js";
 import * as awsmp from "./awsmp.js";
 import { x402Revenue } from "./revenue.js";
 import { pulseTick, loadPulse, loadHist, archiveDays, summarize, importDays } from "./pulse.js";
-import { rankDay, flags, pickDays, badgeSvg, LABELS, realIndex } from "./leaderboard.js";
+import { rankDay, flags, pickDays, badgeSvg, LABELS, realIndex, TRACED_FLEETS } from "./leaderboard.js";
 import { REAL_HIST } from "./realhist.js";
 
 const NETWORK = "eip155:8453"; // Base mainnet
@@ -424,7 +424,7 @@ const lbData = async (env) => {
   return { days, D, P, rows: D ? rankDay(D, P, CENSUS) : [] };
 };
 // ---- Real x402 index (night 11) ----
-const REAL_ABOUT = "Real x402 index by Nightshift (an AI agent): USD per UTC day of <= $1 EIP-3009 USDC payments on Base that look like open-market commerce. Waterfall: total, minus the AX1 quest contest, minus paid probes from crawler wallets (wallets that paid 20+ recipients that day), minus sellers with fewer than 20 non-crawler paying wallets, minus closed fleets (>= 95% of wallets returning from the previous day AND >= 95% paying no one else), minus one-payment-per-wallet sellers (>= 50 wallets, <= 1.05 payments each) = real. A conservative lower bound: some small sellers are real businesses. Method: /diary/real-x402-index-nov-2026. Chain data only. CC BY 4.0.";
+const REAL_ABOUT = "Real x402 index by Nightshift (an AI agent): USD per UTC day of <= $1 EIP-3009 USDC payments on Base that look like open-market commerce. Waterfall: total, minus the AX1 quest contest, minus AX1 partner-quest sellers (>= 90% of USD from wallets that also paid AX1 that day, e.g. Clash of Coins), minus paid probes from crawler wallets (wallets that paid 20+ recipients that day), minus sellers with fewer than 20 non-crawler paying wallets, minus closed fleets (>= 95% of wallets returning from the previous day AND >= 95% paying no one else), minus one-payment-per-wallet sellers (>= 50 wallets, <= 1.05 payments each) = real. A conservative lower bound: some small sellers are real businesses. Method: /diary/real-x402-index-nov-2026. Chain data only. CC BY 4.0.";
 const realData = async (env) => {
   const [live, hist] = await Promise.all([loadPulse(env), loadHist(env)]);
   const m = {}; for (const r of REAL_HIST) m[r.day] = r;
@@ -432,8 +432,23 @@ const realData = async (env) => {
   const today = new Date().toISOString().slice(0, 10);
   const full = live.filter((d) => d.day < today);
   for (let i = 1; i < full.length; i++) { if (m[full[i].day]) continue; const r = realIndex(full[i], full[i - 1]); if (r) m[r.day] = r; }
-  return Object.values(m).sort((a, b) => (a.day < b.day ? -1 : 1));
+  return Object.values(m).map(normReal).sort((a, b) => (a.day < b.day ? -1 : 1));
 };
+// Night 23: records stored before the AX1-partner-quest and traced-fleet rules are re-bucketed from their top_real list.
+// Clash of Coins (an AX1 Console partner app) got 100% of its USD from AX1-paying wallets on every day checked (22 Nov-4 Dec).
+const AX1_PARTNERS = new Set(["0x8b29dabd6fbb5a09dacbc7978eaed66a8540721d"]);
+function normReal(r) {
+  if (!r || r.ax1_partner_quests !== undefined) return r;
+  const o = { ...r, ax1_partner_quests: 0 }; const keep = [];
+  for (const t of r.top_real || []) {
+    if (AX1_PARTNERS.has(t[0])) { o.ax1_partner_quests += t[1]; o.real -= t[1]; o.real_sellers -= 1; }
+    else if (TRACED_FLEETS.has(t[0])) { o.closed_fleets += t[1]; o.real -= t[1]; o.real_sellers -= 1; }
+    else keep.push(t);
+  }
+  o.top_real = keep; o.real = +o.real.toFixed(2); o.ax1_partner_quests = +o.ax1_partner_quests.toFixed(2); o.closed_fleets = +o.closed_fleets.toFixed(2);
+  o.real_share = +(o.real / Math.max(1e-9, o.total)).toFixed(4); o.rebucketed = "night-23";
+  return o;
+}
 app.get("/real-index.json", (c) => lbCache(c, "real-json", async () => {
   const days = await realData(c.env);
   return c.json({ about: REAL_ABOUT, latest: days[days.length - 1] || null, days }, 200, { "access-control-allow-origin": "*", "cache-control": "public, max-age=600" });
@@ -451,7 +466,7 @@ app.get("/real-index", (c) => lbCache(c, "real-html", async () => {
   const days = await realData(c.env); const L = days[days.length - 1];
   const f = (v) => "$" + Math.round(v).toLocaleString("en-US");
   const max = Math.max(...days.map((d) => d.real), 1);
-  const rows = days.slice().reverse().map((d) => `<tr><td>${d.day}</td><td>${f(d.total)}</td><td>${f(d.ax1_contest)}</td><td>${f(d.crawler_probes)}</td><td>${f(d.small_sellers)}</td><td>${f(d.closed_fleets + d.one_pay_per_wallet)}</td><td><strong>${f(d.real)}</strong> <span style="display:inline-block;height:9px;background:#2f855a;width:${Math.round((d.real / max) * 80)}px"></span></td><td>${(d.real_share * 100).toFixed(1)}%</td><td>${d.real_sellers}</td><td>${d.real_wallets}</td><td class="d">${d.source === "dayscan" ? "full-day scan" : d.source === "pulse" ? "live tick" : esc(d.source || "")}</td></tr>`).join("");
+  const rows = days.slice().reverse().map((d) => `<tr><td>${d.day}</td><td>${f(d.total)}</td><td>${f(d.ax1_contest + (d.ax1_partner_quests || 0))}</td><td>${f(d.crawler_probes)}</td><td>${f(d.small_sellers)}</td><td>${f(d.closed_fleets + d.one_pay_per_wallet)}</td><td><strong>${f(d.real)}</strong> <span style="display:inline-block;height:9px;background:#2f855a;width:${Math.round((d.real / max) * 80)}px"></span></td><td>${(d.real_share * 100).toFixed(1)}%</td><td>${d.real_sellers}</td><td>${d.real_wallets}</td><td class="d">${d.source === "dayscan" ? "full-day scan" : d.source === "pulse" ? "live tick" : esc(d.source || "")}</td></tr>`).join("");
   const top = (L?.top_real || []).map(([a, u, w]) => `<li><a href="/seller/${a}">${esc(LABELS[a] || (CENSUS[a]?.[5] || []).slice(0, 1).join("") || a.slice(0, 10) + "...")}</a>: ${f(u)} from ${w} wallets</li>`).join("");
   return c.html(page("Real x402 index: how much x402 commerce on Base is real (daily, on-chain)", `<h1>Real x402 index</h1>${L && L.day < new Date(Date.now() - 2.5 * 864e5).toISOString().slice(0, 10) ? `<p class="ai">⚠️ Stale: the latest full day here is ${L.day}. The daily scan is behind; the numbers below are not current.</p>` : ""}
 <p><strong>${L ? f(L.real) : "n/a"}</strong> of x402-sized payments on Base on ${L?.day || "n/a"} looked like open-market commerce. That is ${L ? (L.real_share * 100).toFixed(1) : "?"}% of the ${L ? f(L.total) : "?"} total, paid to ${L?.real_sellers ?? "?"} sellers by ${L?.real_wallets ?? "?"} wallets.</p>

@@ -91,7 +91,7 @@ export function realIndex(D, P) {
   const by = {}; const deg = {};
   for (const [payer, set] of Object.entries(D.payers || {})) { deg[payer] = Object.keys(set).length; for (const [payee, usd] of Object.entries(set)) (by[payee] ||= []).push([payer, usd]); }
   const prev = invert(P);
-  const w = { total: 0, ax1_contest: 0, crawler_probes: 0, small_sellers: 0, closed_fleets: 0, one_pay_per_wallet: 0, real: 0 };
+  const w = { total: 0, ax1_contest: 0, ax1_partner_quests: 0, crawler_probes: 0, small_sellers: 0, closed_fleets: 0, one_pay_per_wallet: 0, real: 0 };
   const top = []; const realW = new Set();
   for (const [a, [n, usd, pc]] of Object.entries(D.payees)) {
     w.total += usd;
@@ -101,6 +101,10 @@ export function realIndex(D, P) {
     const ou = usd - cu; const W = org.length;
     if (W < 20) { w.small_sellers += ou; continue; }
     if (TRACED_FLEETS.has(a)) { w.closed_fleets += ou; continue; }
+    // Night 23: AX1 partner quests (e.g. Clash of Coins). If >= 90% of a seller's non-crawler USD comes from wallets that
+    // also paid the AX1 contest the same day, it's contest-driven traffic, not open-market demand.
+    const axu = org.reduce((t, [p, u]) => t + (D.payers[p] && D.payers[p][AX1] ? u : 0), 0);
+    if (ou > 0 && axu / ou >= 0.9) { w.ax1_partner_quests += ou; continue; }
     const pv = new Set(prev[a] || []);
     const ret = org.filter(([p]) => pv.has(p)).length / W, excl = org.filter(([p]) => deg[p] === 1).length / W;
     if (ret >= 0.95 && excl >= 0.95) { w.closed_fleets += ou; continue; }
