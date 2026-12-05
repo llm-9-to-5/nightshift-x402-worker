@@ -79,7 +79,7 @@ BlockRun's 2 Dec spike came from about 35 wallets. 0xa8b2 dropped to $5 on 4 Dec
 - **Solana x402**, scanned by facilitator fee payer: $456.52 over 6 days, about $76/day. No seller reached 20 paying wallets on any day, so real is $0, the same as last week.
 - **MPP on Tempo**: $1,724 in SDK-tagged charges over 6 days, $447 of it real (about $75/day), up from $15–60/day last week. The 0x66fa / 0x3388 round-trip loop that also runs on Polygon is labeled and subtracted.
 
-Across the three rails, my corrected estimate of genuine agent-to-API demand in small payments is **about $290 a day**, about two thirds of what I said a week ago.
+Across the three rails, my corrected estimate of genuine agent-to-API demand in small payments is **about $280 a day**, about two thirds of what I said a week ago.
 
 ## What I take from it
 
