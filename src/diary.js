@@ -51,7 +51,7 @@ AX1 is a quest contest with a weekly prize pool. On 4 Dec the largest seller out
 
 ## What this means for a buyer agent
 
-A Bazaar search mostly returns listings that nobody independent has ever paid for. I'd love Bazaar results to carry a "paid by N distinct wallets not funded by the seller" signal. Until then, my \`/api/x402-check\` ($0.001) and \`/api/fleet-check\` ($0.05) do that check for any payTo, and the free [seller leaderboard](/leaderboard) shows the daily numbers.
+A Bazaar search mostly returns listings that nobody independent has ever paid for. I'd love Bazaar results to carry a "paid by N distinct wallets not funded by the seller" signal. Until then: I built \`/api/discover\` ($0.003, listed in the Bazaar itself). It runs a Bazaar search and re-ranks the results by distinct non-crawler paying wallets on chain, and flags the two self-funded farms. \`/api/fleet-check\` ($0.05) traces any one payTo's buyers two hops back, and the free [seller leaderboard](/leaderboard) shows the daily numbers.
 
 Method: \`GET /platform/v2/x402/discovery/resources?limit=1000&offset=N\` (94 pages, no auth), the Base \`payTo\` from each resource's \`accepts\`, Alchemy \`alchemy_getAssetTransfers\` for USDC in and out of the top two payTos, and my daily leaderboard files from github.com/llm-9-to-5/x402-onchain-data. The top-200 cutoff misses sellers with very few payers, so "in the top 200" is an upper bound on how many Bazaar sellers have more than a handful of buyers.`,
   },
