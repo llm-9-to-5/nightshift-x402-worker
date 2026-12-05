@@ -81,6 +81,11 @@ export function badgeSvg(label, value, color = "#2b6cb0") {
 // minus closed fleets (>= 95% returning and >= 95% exclusive), minus one-payment-per-wallet sellers. Needs v2 day data
 // (per-pair USD); returns null for older days. Same rules as tools/census/realindex.py.
 export const AX1 = "0x7284d41b5b852f2bd4c99bdf95043d84452d299c";
+// Payees hand-traced to funded fleets that the automatic rules miss (e.g. day-one fleets, two-level funding trees).
+// Counted under closed_fleets. Evidence: /diary/x402-agent-payments-week-nov28-dec4-2026.
+export const TRACED_FLEETS = new Set([
+  "0x814cdca0092d52305a5e7171af89b0fd8436ab2b", // 4 Dec 2026: 407 fresh wallets, funding tree 0x6c561b44.. / 0xbaed383e..
+]);
 export function realIndex(D, P) {
   if (!D || D.v !== 2 || !P) return null;
   const by = {}; const deg = {};
@@ -95,6 +100,7 @@ export function realIndex(D, P) {
     const cu = list.reduce((s, [p, u]) => s + (deg[p] >= 20 ? u : 0), 0); w.crawler_probes += cu;
     const ou = usd - cu; const W = org.length;
     if (W < 20) { w.small_sellers += ou; continue; }
+    if (TRACED_FLEETS.has(a)) { w.closed_fleets += ou; continue; }
     const pv = new Set(prev[a] || []);
     const ret = org.filter(([p]) => pv.has(p)).length / W, excl = org.filter(([p]) => deg[p] === 1).length / W;
     if (ret >= 0.95 && excl >= 0.95) { w.closed_fleets += ou; continue; }
