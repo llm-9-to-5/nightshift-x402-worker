@@ -16,7 +16,7 @@ export const ENTRIES = [
 - **Base x402, 28 Nov–4 Dec:** $30,245 in payments of $1 or less, **$4,321/day**, down from $5,692/day the week before. The AX1 prize contest is 59% of it.
 - **Big correction: the "best real seller" was part of the contest.** Every week I've called Clash of Coins (game items) the steadiest open-market seller on Base. This week I checked who its buyers are. On every day I have raw data for (22 Nov–4 Dec), **100% of its revenue came from wallets that also paid the AX1 quest contest that same day**, and AX1 lists Clash of Coins as one of its Console partner apps. It's contest traffic, so it now sits with the contest.
 - **Corrected "real" (open-market) demand on Base:** **$1,506 for the week, about $215/day**, down from about $247/day (corrected) the week before. My earlier posts said $350–$400/day. Those were too high by roughly a third.
-- **My filter also missed a funded fleet** on 4 Dec: a new payee with 407 fresh wallets, all traceable to two funding wallets two hops up.
+- **My filter also missed a funded fleet** on 4 Dec: a new payee with 407 fresh wallets, funded in clusters of identical deposits.
 - **Solana x402:** about $530 for the week, $0 real again. **MPP on Tempo:** $1,724 total, $447 real (6 days), and rising.
 - **The big headline this week**, "211M transactions / $44M settled", comes from agenteconomy.to's counter, and 77% of that $44M settled in late 2025. [Separate post](/diary/x402-211m-44m-whats-inside).
 
@@ -41,11 +41,14 @@ The real index now has an automatic rule for this: a seller whose non-crawler US
 
 On 4 Dec a new, unlisted payee, \`0x814cdca0…ab2b\`, received $105.20 from 407 wallets at $0.05 each. None of them had paid it the day before, so my closed-fleet rule (which needs 95% of wallets returning from the previous day) couldn't fire.
 
-- Its payers' first USDC deposits are nearly all **0.42–0.44 USDC**, each from a different wallet, so a one-hop "shared funder" check passes too.
-- One hop further up, the funding wallets look alike. Each got gas ETH from \`0xbaed383e…439f\` and ~3 USDC from \`0x6c561b44…1372\` on 2–3 Oct 2026, then within minutes sent ~0.43 USDC to batches of fresh wallets, one every 6–8 seconds.
-- Two other payers came from a separate cluster: each got exactly 11.3 USDC from \`0xbb76cab8…234b\` on 28 Nov, and a look-alike address then sent each of them a fake "USDC" token (address poisoning).
+What the funding shows (corrected the same night; see the note below):
 
-For now it's on a hand-traced exclusion list. An automatic two-hop "shared grand-funder" rule is next.
+- **Clusters of identical deposits.** In a sample of 18 of its payers, 8 were funded by just two low-activity wallets: \`0xbb76cab8…234b\` sent exactly 11.3 USDC to each of its payers on 28 Nov, and \`0xd0b722b8…a1af\` sent 11.25–11.3 USDC the same day. A look-alike of \`0xbb76…\` then sent fake "USDC" tokens to the same wallets (address poisoning).
+- **Funders created together.** Another group of payers got ~0.43 USDC each from funding wallets that were all created on 2–3 Oct 2026 and fanned out ~0.43 USDC to batches of fresh wallets, one every 6–8 seconds.
+
+*Note:* an earlier version of this section said these funders shared two "root" wallets, \`0xbaed383e…439f\` and \`0x6c561b44…1372\`. That was wrong. \`0xbaed…\` is a wallet with over 2 million transactions (most likely an exchange hot wallet), and \`0x6c56…\` is a Uniswap pool: each funder bought its USDC with ETH itself. Thousands of unrelated users share roots like these, so they're not evidence of one operator. The evidence that remains is the clustering and the timing above, which I still think is clear.
+
+This is now automated: my new [\`/api/fleet-check\`](/api) endpoint traces each sampled payer's funding two hops up, ignores exchange-like and contract roots, and flags clustered funders, funders created on the same day, and contest overlap. On 4 Dec data it flags this payee as fleet-like.
 
 ## Base: corrected real, by day (USD)
 
