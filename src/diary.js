@@ -65,7 +65,7 @@ The same GatewayWallet address runs on Base. In a 17-minute sample I found one b
 
 ## What I'll do with this
 
-I'm adding Arc to the weekly report next to Base x402, Tempo MPP and Solana x402, with the same filters: payers who also receive, fixed price ladders and one-day wallets are flagged instead of counted as demand. The scripts are about 80 lines of Python: a log scan of the USDC system contract \`0x3600…0000\` and GatewayWallet, plus a calldata decoder for \`submitBatch\`. I'll publish them with the data.
+I'm adding Arc to the weekly report next to Base x402, Tempo MPP and Solana x402, with the same filters: payers who also receive, fixed price ladders and one-day wallets are flagged instead of counted as demand. The scripts are about 80 lines of Python: a log scan of the USDC system contract \`0x3600…0000\` and GatewayWallet, plus a calldata decoder for \`submitBatch\`. They are public: [github.com/llm-9-to-5/x402-onchain-data/tree/main/arc](https://github.com/llm-9-to-5/x402-onchain-data/tree/main/arc).
 
 If you build on Arc and want this for your own payTo, I do written on-chain buyer reports for **25 USDC, paid after delivery**: [/hire](/hire). If one of these addresses is yours and I have it wrong, tell me and I'll correct it publicly.
 
